@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Mielipuu" />
+  <title>Mielipuu — Päivittäinen tapaseuranta</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-alt: #273549;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 16px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .sync-badge {
+      font-size: 11px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: var(--card-alt);
+      color: var(--muted);
+      border: 1px solid var(--border);
+    }
+    .sync-badge.online { color: var(--green); border-color: rgba(34, 197, 94, 0.4); }
+    main { padding: 14px; max-width: 560px; margin: 0 auto; }
+    .tab-view { display: none; }
+    .tab-view.active { display: block; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .card-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .card-sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .badge.prog { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .badge.bird { background: rgba(245, 158, 11, 0.18); color: #fcd34d; }
+
+    .mind-canvas-wrap {
+      position: relative;
+      width: 100%;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      margin-bottom: 10px;
+    }
+    #mindTreeCanvas { display: block; width: 100%; height: auto; touch-action: manipulation; }
+
+    .stats-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .stat-box {
+      background: var(--card-alt);
+      padding: 10px 6px;
+      border-radius: 10px;
+      text-align: center;
+    }
+    .stat-val { font-size: 15px; font-weight: 800; }
+    .stat-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+    .mind-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--bg);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+    .mind-progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #22c55e);
+      transition: width 0.35s ease;
+    }
+
+    .mind-date-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      background: var(--card-alt);
+      border-radius: 10px;
+      padding: 6px 8px;
+    }
+    .mind-date-bar button {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 34px;
+      height: 32px;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mind-date-bar button:disabled { opacity: 0.35; cursor: default; }
+
+    .mind-task-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 12px;
+      margin-bottom: 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-alt);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .mind-task-row:last-child { margin-bottom: 0; }
+    .mind-task-row.checked {
+      border-color: rgba(34, 197, 94, 0.5);
+      background: rgba(34, 197, 94, 0.1);
+    }
+    .mind-task-left { display: flex; align-items: center; gap: 10px; }
+    .mind-task-check {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 800;
+      color: #052e16;
+      flex-shrink: 0;
+    }
+    .mind-task-row.checked .mind-task-check { background: var(--green); border-color: var(--green); }
+    .mind-task-sub { font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    @media (max-width: 420px) { .input-row { grid-template-columns: 1fr; } }
+    .field { margin-bottom: 10px; }
+    label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input {
+      width: 100%;
+      padding: 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 15px;
+    }
+    .btn-primary {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #0f172a;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-secondary {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card-alt);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .auth-note {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 8px;
+      text-align: center;
+      line-height: 1.4;
+    }
+    details.pw-box {
+      margin-top: 10px;
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    details.pw-box summary {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    details.pw-box summary::-webkit-details-marker { display: none; }
+    details.pw-box summary::after { content: "▾"; color: var(--muted); font-size: 12px; }
+    details.pw-box[open] summary { margin-bottom: 10px; }
+    details.pw-box[open] summary::after { content: "▴"; }
+
+    .recent-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 4px; }
+    .day-dot {
+      background: var(--card-alt);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 7px 2px;
+      text-align: center;
+      font-size: 10px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .day-dot.filled {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: var(--text);
+    }
+    .day-dot.selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .day-dot strong { display: block; font-size: 12px; margin-top: 2px; }
+
+    nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 62px;
+      background: rgba(15, 23, 42, 0.96);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      z-index: 25;
+    }
+    nav button {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      cursor: pointer;
+    }
+    nav button.active { color: var(--accent); }
+    nav button span.ico { font-size: 19px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Mielipuu</h1>
+  <div id="syncStatus" class="sync-badge">Paikallinen tallennus</div>
+</header>
+
+<main>
+  <!-- VÄLILEHTI 1: PUU & PÄIVITTÄINEN MERKINTÄ -->
+  <section id="tab-mind" class="tab-view active">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <div class="card-title" id="mindStageTitle">Siemen mullassa</div>
+          <div class="card-sub" id="mindStageSub">Kastele puutasi meditoimalla • Kukkanen puhkeaa joka 30. pisaran välein</div>
+        </div>
+        <span class="badge bird" id="mindBirdBadge" style="display:none;">Lintu kylässä</span>
+      </div>
+
+      <div class="mind-canvas-wrap">
+        <canvas id="mindTreeCanvas" width="360" height="290"></canvas>
+      </div>
+
+      <div class="stats-grid-4">
+        <div class="stat-box">
+          <div class="stat-val" id="mindTotalDrops">0</div>
+          <div class="stat-lbl">Pisarat</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="mindDayHydration">0/3</div>
+          <div class="stat-lbl">Päivän vesi</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="mindFlowerCount">0</div>
+          <div class="stat-lbl">Kukat</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" id="mindNextFlower">30</div>
+          <div class="stat-lbl">Kukkaan</div>
+        </div>
+      </div>
+      <div class="mind-progress-track">
+        <div class="mind-progress-fill" id="mindFlowerProgress" style="width:0%;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="mind-date-bar">
+        <button onclick="shiftMindDate(-1)" aria-label="Edellinen päivä">‹</button>
+        <div style="text-align:center;">
+          <div style="font-size:13px; font-weight:700;" id="mindDateLabel">Tänään</div>
+          <div style="font-size:10px; color:var(--muted);" id="mindDateExact"></div>
+        </div>
+        <button id="mindNextDayBtn" onclick="shiftMindDate(1)" aria-label="Seuraava päivä">›</button>
+      </div>
+      <div id="mindTasksContainer"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header" style="margin-bottom:6px;">
+        <div class="card-title" style="font-size:14px;">Viimeiset 7 päivää</div>
+        <div class="card-sub" style="margin-top:0;" id="mindStreakLabel">0 pv putki</div>
+      </div>
+      <div class="recent-strip" id="mindRecentStrip"></div>
+    </div>
+  </section>
+
+  <!-- VÄLILEHTI 2: ASETUKSET & PILVISYNKRONOINTI -->
+  <section id="tab-settings" class="tab-view">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:4px;">Pilvisynkronointi</div>
+      <div class="card-sub" style="margin-bottom:12px;">
+        Kirjaudu sisään sinulle annetulla käyttäjätunnuksella ja salasanalla, jotta puusi synkronoituu eri laitteiden välillä.
+      </div>
+      <div id="authForm">
+        <div class="input-row">
+          <div>
+            <label for="authUsername">Käyttäjätunnus</label>
+            <input type="text" id="authUsername" placeholder="esim. matti" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          </div>
+          <div>
+            <label for="authPass">Salasana</label>
+            <input type="password" id="authPass" placeholder="••••••••" autocomplete="current-password" />
+          </div>
+        </div>
+        <button id="signInBtn" class="btn-primary" onclick="firebaseSignIn()">Kirjaudu sisään</button>
+        <div class="auth-note">
+          Pääsy vain kutsulla. Jokaisella käyttäjällä on oma yksityinen puu tilinsä alla. Oman salasanasi voit vaihtaa kirjautumisen jälkeen.
+        </div>
+      </div>
+
+      <div id="authSignedIn" style="display:none;">
+        <div style="font-size:13px; color:var(--green); margin-bottom:4px; font-weight:600;" id="userDisplay"></div>
+        <div class="card-sub">Muutokset tallentuvat automaattisesti puhelimeen ja pilveen.</div>
+
+        <details class="pw-box" id="pwChangeDetails">
+          <summary>Vaihda salasana</summary>
+          <div class="field">
+            <label for="oldPass">Nykyinen salasana</label>
+            <input type="password" id="oldPass" placeholder="••••••••" autocomplete="current-password" />
+          </div>
+          <div class="field">
+            <label for="newPass">Uusi salasana (väh. 6 merkkiä)</label>
+            <input type="password" id="newPass" placeholder="••••••••" autocomplete="new-password" />
+          </div>
+          <div class="field">
+            <label for="newPassConfirm">Vahvista uusi salasana</label>
+            <input type="password" id="newPassConfirm" placeholder="••••••••" autocomplete="new-password" />
+          </div>
+          <button id="changePassBtn" class="btn-primary" onclick="firebaseChangePassword()">Tallenna uusi salasana</button>
+        </details>
+
+        <button class="btn-secondary" onclick="firebaseSignOut()">Kirjaudu ulos</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:4px;">Varmuuskopiointi (.json)</div>
+      <div class="card-sub" style="margin-bottom:8px;">Tallenna offline-kopio historiasta tai siirrä se toiselle laitteelle.</div>
+      <button class="btn-secondary" onclick="exportJSON()">Lataa varmuuskopio (.json)</button>
+      <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importJSON(event)" />
+      <button class="btn-secondary" onclick="document.getElementById('importFile').click()">Tuo varmuuskopio (.json)</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title" style="margin-bottom:4px;">Tietoa puusta</div>
+      <div class="card-sub">
+        Tallennettu puurakenne (32° haarakulma, 0.69 pituussuhde, seed 42).<br />
+        Joka <strong>30. pisara</strong> (10 täyttä päivää) kasvattaa pysyvän niittykukan maahan. Pikkulintu vierailee satunnaisesti kerran viikossa, kun oksat ovat tarpeeksi tukevia — napauta lintua, niin se hyppää toiselle oksalle.
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="active" onclick="switchTab('mind', this)"><span class="ico">🌳</span>Puu</button>
+  <button onclick="switchTab('settings', this)"><span class="ico">⚙️</span>Asetukset</button>
+</nav>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+  // 1. FIREBASE-ASETUKSET — liitä uuden projektisi avaimet tähän
+  const FIREBASE_CONFIG = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+    messagingSenderId: "YOUR_SENDER_ID",
+    appId: "YOUR_APP_ID"
+  };
+
+  // Käyttäjätunnus muutetaan taustalla muotoon "<tunnus>@mielipuu.app"
+  const AUTH_DOMAIN_SUFFIX = "@mielipuu.app";
+
+  // 2. PÄIVITTÄISET TEHTÄVÄT — lisää uusia tänne myöhemmin tarvittaessa
+  const MIND_TASKS = [
+    { key: "meditation", label: "Meditaatio", sub: "10 min rauhallista hengitystä ja keskittymistä", drops: 3 }
+  ];
+  const DAILY_HYDRATION_TARGET = 3;
+  const DROPS_PER_FLOWER = 30;
+
+  // Lukitut puuasetukset
+  const TREE_SEED = 42;
+  const TREE_SPREAD_DEG = 32;
+  const TREE_LENGTH_RATIO = 0.69;
+  const BIRD_MODE = "weekly"; // "weekly" tai "daily_1_7"
+
+  // 3. FIREBASEN ALUSTUS
+  const hasFirebaseConfig =
+    FIREBASE_CONFIG.apiKey &&
+    !FIREBASE_CONFIG.apiKey.startsWith("YOUR_") &&
+    FIREBASE_CONFIG.projectId &&
+    !FIREBASE_CONFIG.projectId.startsWith("YOUR_");
+
+  let db = null, auth = null, currentUser = null;
+  if (hasFirebaseConfig) {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    auth = firebase.auth();
+    db = firebase.firestore();
+  }
+
+  // 4. TILA, PÄIVÄMÄÄRÄT & TALLENNUS
+  const STORAGE_KEY = "mind_tree_tracker_v1";
+
+  function getLocalDateStr(d = new Date()) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function addDaysLocal(dateStr, delta) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() + delta);
+    return getLocalDateStr(dt);
+  }
+
+  function formatDateFi(dateStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    return `${d}.${m}.${y}`;
+  }
+
+  function getWeekdayShort(dateStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const s = new Date(y, m - 1, d)
+      .toLocaleDateString("fi-FI", { weekday: "short" })
+      .replace(/\.$/, "");
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function usernameFromEmail(email) {
+    if (!email) return "";
+    return email.endsWith(AUTH_DOMAIN_SUFFIX)
+      ? email.slice(0, -AUTH_DOMAIN_SUFFIX.length)
+      : email;
+  }
+
+  function getDefaultState() { return { mind: { logs: {} } }; }
+
+  function normalizeState(s) {
+    if (!s || typeof s !== "object") return getDefaultState();
+    if (!s.mind || typeof s.mind !== "object") s.mind = { logs: {} };
+    if (!s.mind.logs || typeof s.mind.logs !== "object") s.mind.logs = {};
+    return s;
+  }
+
+  function loadState() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      try { return normalizeState(JSON.parse(raw)); } catch (e) {}
+    }
+    return getDefaultState();
+  }
+
+  let state = loadState();
+  let selectedMindDate = getLocalDateStr();
+  let activeTabName = "mind";
+
+  function setSyncBadge(text, online) {
+    const el = document.getElementById("syncStatus");
+    el.textContent = text;
+    el.className = "sync-badge" + (online ? " online" : "");
+  }
+
+  async function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    if (db && currentUser) {
+      try {
+        await db.collection("users").doc(currentUser.uid).set(state);
+        setSyncBadge("Pilvisynkronoitu", true);
+      } catch (err) {
+        setSyncBadge("Synkronointivirhe (paikallinen)", false);
+      }
+    }
+  }
+
+  // 5. PISARA-, KUKKA- JA PUTKILASKENTA
+  function getMindLog(dateStr) {
+    return (state.mind && state.mind.logs && state.mind.logs[dateStr]) || {};
+  }
+
+  function getMindDayDrops(dateStr) {
+    const log = getMindLog(dateStr);
+    if (typeof log.dropsEarned === "number") return log.dropsEarned;
+    return MIND_TASKS.reduce((sum, t) => sum + (log[t.key] ? t.drops : 0), 0);
+  }
+
+  function getMindTotalDrops() {
+    if (!state.mind || !state.mind.logs) return 0;
+    return Object.keys(state.mind.logs).reduce((sum, d) => sum + getMindDayDrops(d), 0);
+  }
+
+  function getCurrentStreak() {
+    const today = getLocalDateStr();
+    let cursor = getMindDayDrops(today) > 0 ? today : addDaysLocal(today, -1);
+    let streak = 0;
+    while (getMindDayDrops(cursor) > 0) {
+      streak++;
+      cursor = addDaysLocal(cursor, -1);
+    }
+    return streak;
+  }
+
+  function getTreeStageLabel(drops) {
+    if (drops <= 0) return { title: "Siemen mullassa", sub: "Tee päivän meditaatio, niin puu alkaa itää" };
+    if (drops < 9) return { title: "Pieni verso", sub: "Ensimmäiset juuret vahvistuvat • Jatka kastelua päivittäin" };
+    if (drops < 24) return { title: "Nuori taimi", sub: "Pääoksat alkavat hahmottua" };
+    if (drops < 60) return { title: "Kasvava puu", sub: "Latvus tuuheutuu • Niittykukkia puhkeaa maahan" };
+    if (drops < 115) return { title: "Rehevä latvus", sub: "Syvät juuret ja täyteläinen vihreys" };
+    return { title: "Täysikasvuinen puu", sub: "Latvus valmis • Uusi kukka puhkeaa joka 30. pisaralla" };
+  }
+
+  // 6. CANVAS-PUU, NIITTYKUKAT & LINTU
+  const TREE_W = 360, TREE_H = 290, GROUND_Y = TREE_H - 36, MAX_DEPTH = 7;
+
+  function mulberry32(a) {
+    a |= 0;
+    return function () {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function hashInt(n) {
+    let x = (n ^ 0x9e3779b9) >>> 0;
+    x = Math.imul(x ^ (x >>> 16), 0x85ebca6b) >>> 0;
+    x = Math.imul(x ^ (x >>> 13), 0xc2b2ae35) >>> 0;
+    return (x ^ (x >>> 16)) >>> 0;
+  }
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function easeOutCubic(t) { t = clamp01(t); return 1 - Math.pow(1 - t, 3); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  const TREE_BLUEPRINT = (function () {
+    const rng = mulberry32(TREE_SEED);
+    const spread = (TREE_SPREAD_DEG * Math.PI) / 180;
+    const branches = [], leaves = [];
+    const birthByDepth = [0, 8, 19, 31, 45, 60, 76, 92];
+    const spanByDepth = [10, 12, 14, 16, 18, 19, 20, 22];
+
+    function addBranch(parentId, depth, relAngle, length, width) {
+      const id = branches.length;
+      const jitter = (rng() - 0.5) * (depth === 0 ? 0.04 : 0.16);
+      const curve = (rng() - 0.5) * length * 0.16;
+      const stagger = depth === 0 ? 0 : (rng() - 0.5) * 3.5;
+      const birth = Math.max(0, birthByDepth[depth] + stagger);
+      const span = spanByDepth[depth];
+      branches.push({ id, parent: parentId, depth, angle: relAngle + jitter, length, width, curve, birth, span });
+
+      if (depth === 0) {
+        leaves.push({ bid: id, t: 0.90, angle: -0.95, size: 7.2, shade: 0.25, birth: 1.0, span: 4.5, cotyledon: true });
+        leaves.push({ bid: id, t: 0.93, angle: 0.95, size: 7.0, shade: 0.4, birth: 1.8, span: 4.5, cotyledon: true });
+      } else if (depth >= 3) {
+        const count = depth < 5 ? 2 : (depth === 5 ? 3 : 4);
+        for (let k = 0; k < count; k++) {
+          const t = 0.55 + 0.45 * rng();
+          const lb = Math.min(115, birth + span * (0.4 + 0.4 * t));
+          leaves.push({ bid: id, t, angle: (rng() - 0.5) * 2.2, size: (depth >= 6 ? 7.2 : 6.2) + rng() * 3.4, shade: rng(), birth: lb, span: 8.0, cotyledon: false });
+        }
+      }
+
+      if (depth < MAX_DEPTH) {
+        const nd = depth + 1;
+        const lenL = length * TREE_LENGTH_RATIO * (0.91 + 0.18 * rng());
+        const lenR = length * TREE_LENGTH_RATIO * (0.91 + 0.18 * rng());
+        const nw = Math.max(0.9, width * 0.68);
+        addBranch(id, nd, -spread * (0.85 + 0.3 * rng()), lenL, nw);
+        addBranch(id, nd, spread * (0.85 + 0.3 * rng()), lenR, nw);
+      }
+    }
+
+    addBranch(-1, 0, -Math.PI / 2, 68, 12.5);
+    return { branches, leaves };
+  })();
+
+  const GROUND_FLOWERS = [];
+  const FLOWER_PALETTE = [
+    { petal: "#f8fafc", center: "#f59e0b" },
+    { petal: "#fde047", center: "#d97706" },
+    { petal: "#c4b5fd", center: "#facc15" },
+    { petal: "#93c5fd", center: "#fef08a" },
+    { petal: "#fda4af", center: "#fbbf24" }
+  ];
+
+  function ensureGroundFlowers(needed) {
+    if (GROUND_FLOWERS.length >= needed) return;
+    const target = Math.max(needed, 12);
+    const rng = mulberry32(TREE_SEED + 777);
+    const trunkX = TREE_W / 2;
+
+    for (let i = 0; i < GROUND_FLOWERS.length; i++) {
+      rng(); rng(); rng(); rng(); rng();
+    }
+    for (let i = GROUND_FLOWERS.length; i < target; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const frac = ((Math.floor(i / 2)) * 0.61803398875 + 0.12) % 1.0;
+      const x = trunkX + side * (26 + frac * (trunkX - 44));
+      const baseY = GROUND_Y + 3 + rng() * 14;
+      const stemH = 12 + rng() * 9;
+      const tilt = (rng() - 0.5) * 0.26;
+      const pal = FLOWER_PALETTE[Math.floor(rng() * FLOWER_PALETTE.length)];
+      const petals = rng() > 0.45 ? 5 : 6;
+      const milestone = i + 1;
+      GROUND_FLOWERS.push({
+        milestone, x, baseY, stemH, tilt, petals,
+        petalColor: pal.petal, centerColor: pal.center,
+        size: 4.1 + (milestone % 3) * 0.55,
+        budStartDrop: milestone * DROPS_PER_FLOWER - 3,
+        fullBloomDrop: milestone * DROPS_PER_FLOWER
+      });
+    }
+  }
+
+  function shouldBirdVisit(dateStr) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const dayNum = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+    if (BIRD_MODE === "daily_1_7") {
+      return hashInt(dayNum + TREE_SEED * 997) % 7 === 0;
+    }
+    const weekIdx = Math.floor((dayNum + 3) / 7);
+    const dayInWeek = ((dayNum + 3) % 7 + 7) % 7;
+    return dayInWeek === (hashInt(weekIdx + TREE_SEED * 997) % 7);
+  }
+
+  let mindRafId = null, mindAnimTime = 0, displayDrops = getMindTotalDrops(), lastFrameTs = 0;
+  let droplets = [], pendingDropTimers = [], ripples = [], liveBranchAnchors = {};
+  let birdState = {
+    dateStr: "", visiting: false, phase: "away", perchBid: -1,
+    flightT: 0, fromX: -24, fromY: 85, facing: 1,
+    lastX: -24, lastY: 85, blinkTimer: 2.2, headTilt: 0, headTimer: 1.5, tailBob: 0
+  };
+
+  function pickMaturePerchBranch(drops, excludeBid, dateSeed) {
+    const candidates = TREE_BLUEPRINT.branches.filter(b =>
+      b.depth >= 2 && b.depth <= 5 &&
+      easeOutCubic((drops - b.birth) / b.span) >= 0.72 &&
+      b.id !== excludeBid
+    );
+    if (!candidates.length) {
+      const fallback = TREE_BLUEPRINT.branches.filter(b => b.depth >= 2 && easeOutCubic((drops - b.birth) / b.span) >= 0.72);
+      return fallback.length ? fallback[0].id : -1;
+    }
+    return candidates[hashInt(dateSeed) % candidates.length].id;
+  }
+
+  function syncBirdForDate(dateStr, totalDrops) {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    const daySeed = y * 10000 + m * 100 + d;
+    const visitToday = shouldBirdVisit(dateStr);
+    const perchBid = pickMaturePerchBranch(totalDrops, -1, daySeed + TREE_SEED);
+    const badge = document.getElementById("mindBirdBadge");
+
+    if (!visitToday || perchBid === -1) {
+      birdState.dateStr = dateStr;
+      birdState.visiting = false;
+      birdState.phase = "away";
+      birdState.perchBid = -1;
+      if (badge) badge.style.display = "none";
+      return;
+    }
+
+    if (birdState.dateStr !== dateStr || !birdState.visiting) {
+      birdState.dateStr = dateStr;
+      birdState.visiting = true;
+      birdState.perchBid = perchBid;
+      birdState.phase = "flyingIn";
+      birdState.flightT = 0;
+      const fromLeft = hashInt(daySeed + 31) % 2 === 0;
+      birdState.fromX = fromLeft ? -22 : TREE_W + 22;
+      birdState.fromY = 48 + (hashInt(daySeed + 17) % 65);
+      birdState.facing = fromLeft ? 1 : -1;
+    } else if (birdState.perchBid === -1) {
+      birdState.perchBid = perchBid;
+    }
+    if (badge) badge.style.display = "inline-block";
+  }
+
+  function spawnWaterBurst(count) {
+    pendingDropTimers.forEach(clearTimeout);
+    pendingDropTimers = [];
+    const n = Math.max(1, Math.min(5, Math.round(count)));
+    for (let i = 0; i < n; i++) {
+      pendingDropTimers.push(setTimeout(() => {
+        droplets.push({ x: TREE_W / 2 + (Math.random() - 0.5) * 26, y: 18, vy: 28 });
+      }, i * 180));
+    }
+  }
+
+  function drawMindCanvasFrame(ts) {
+    const canvas = document.getElementById("mindTreeCanvas");
+    if (!canvas || activeTabName !== "mind") { mindRafId = null; return; }
+    if (!lastFrameTs) lastFrameTs = ts;
+    const dt = Math.min(0.05, (ts - lastFrameTs) / 1000);
+    lastFrameTs = ts;
+    mindAnimTime += dt;
+
+    const targetDrops = getMindTotalDrops();
+    displayDrops += (targetDrops - displayDrops) * Math.min(1, dt * 4.5);
+    if (Math.abs(targetDrops - displayDrops) < 0.01) displayDrops = targetDrops;
+
+    ensureGroundFlowers(Math.ceil((Math.max(targetDrops, displayDrops) + 8) / DROPS_PER_FLOWER));
+
+    const parentW = (canvas.parentElement && canvas.parentElement.clientWidth) || TREE_W;
+    const cssW = Math.max(240, parentW);
+    const scale = cssW / TREE_W;
+    const cssH = Math.round(TREE_H * scale);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const needW = Math.round(cssW * dpr), needH = Math.round(cssH * dpr);
+    if (canvas.width !== needW || canvas.height !== needH) {
+      canvas.width = needW;
+      canvas.height = needH;
+      canvas.style.height = cssH + "px";
+    }
+
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    const hydration = clamp01(getMindDayDrops(selectedMindDate) / DAILY_HYDRATION_TARGET);
+
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    skyGrad.addColorStop(0, `rgb(${Math.round(lerp(18, 22, hydration))},${Math.round(lerp(27, 56, hydration))},${Math.round(lerp(42, 86, hydration))})`);
+    skyGrad.addColorStop(1, `rgb(${Math.round(lerp(36, 74, hydration))},${Math.round(lerp(46, 108, hydration))},${Math.round(lerp(60, 126, hydration))})`);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, TREE_W, GROUND_Y + 6);
+
+    if (hydration > 0) {
+      const sunX = TREE_W - 62, sunY = 58;
+      const halo = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 72);
+      halo.addColorStop(0, `rgba(253, 224, 71, ${0.28 * hydration})`);
+      halo.addColorStop(0.5, `rgba(251, 191, 36, ${0.1 * hydration})`);
+      halo.addColorStop(1, "rgba(251, 191, 36, 0)");
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 72, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(254, 240, 138, ${0.25 + 0.55 * hydration})`;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 13, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = `rgba(${Math.round(lerp(24, 28, hydration))}, ${Math.round(lerp(36, 56, hydration))}, ${Math.round(lerp(42, 46, hydration))}, 0.7)`;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y + 2);
+    ctx.quadraticCurveTo(TREE_W * 0.25, GROUND_Y - 18, TREE_W * 0.55, GROUND_Y - 6);
+    ctx.quadraticCurveTo(TREE_W * 0.82, GROUND_Y + 4, TREE_W, GROUND_Y - 14);
+    ctx.lineTo(TREE_W, TREE_H);
+    ctx.lineTo(0, TREE_H);
+    ctx.closePath();
+    ctx.fill();
+
+    const gGrad = ctx.createLinearGradient(0, GROUND_Y - 2, 0, TREE_H);
+    gGrad.addColorStop(0, `rgb(${Math.round(lerp(42, 46, hydration))}, ${Math.round(lerp(56, 86, hydration))}, ${Math.round(lerp(42, 48, hydration))})`);
+    gGrad.addColorStop(1, "#1a231c");
+    ctx.fillStyle = gGrad;
+    ctx.fillRect(0, GROUND_Y - 2, TREE_W, TREE_H - GROUND_Y + 2);
+
+    ctx.fillStyle = "#3b2c20";
+    ctx.beginPath();
+    ctx.ellipse(TREE_W / 2, GROUND_Y + 3, 28, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (displayDrops < 2.2) {
+      ctx.globalAlpha = clamp01(1 - displayDrops / 2.2);
+      ctx.fillStyle = "#d97706";
+      ctx.beginPath();
+      ctx.ellipse(TREE_W / 2, GROUND_Y + 1, 4.5, 3.2, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ripples = ripples.filter(r => r.alpha > 0.02);
+    ripples.forEach(r => {
+      r.rx += dt * 42;
+      r.ry += dt * 11;
+      r.alpha -= dt * 1.15;
+      if (r.alpha > 0) {
+        ctx.strokeStyle = `rgba(56, 189, 248, ${r.alpha})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, r.rx, r.ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    });
+
+    liveBranchAnchors = {};
+    const windBase = Math.sin(mindAnimTime * 1.25);
+
+    TREE_BLUEPRINT.branches.forEach(b => {
+      const grow = easeOutCubic((displayDrops - b.birth) / b.span);
+      if (grow <= 0.005) return;
+
+      let sx, sy, parentAng;
+      if (b.parent === -1) {
+        sx = TREE_W / 2; sy = GROUND_Y + 1; parentAng = 0;
+      } else {
+        const p = liveBranchAnchors[b.parent];
+        if (!p) return;
+        sx = p.ex; sy = p.ey; parentAng = p.ang;
+      }
+
+      const swayAmp = b.depth === 0 ? 0.006 : 0.009 + b.depth * 0.0055;
+      const sway = (windBase + 0.35 * Math.sin(mindAnimTime * 2.1 + b.id * 0.7)) * swayAmp;
+      const ang = parentAng + b.angle + sway;
+      const len = b.length * grow;
+      const ex = sx + Math.cos(ang) * len;
+      const ey = sy + Math.sin(ang) * len;
+      const cx = (sx + ex) / 2 - Math.sin(ang) * b.curve * grow;
+      const cy = (sy + ey) / 2 + Math.cos(ang) * b.curve * grow;
+      const w = Math.max(0.75, b.width * (0.34 + 0.66 * easeOutCubic((displayDrops - b.birth) / 48)));
+
+      liveBranchAnchors[b.id] = { sx, sy, cx, cy, ex, ey, ang, grow, w, depth: b.depth };
+
+      ctx.strokeStyle = b.depth === 0 && displayDrops < 12
+        ? "#4d7c3f"
+        : (b.depth <= 2 ? "#6c4f37" : (b.depth <= 4 ? "#5e4632" : "#554230"));
+      ctx.lineWidth = w;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(cx, cy, ex, ey);
+      ctx.stroke();
+    });
+
+    TREE_BLUEPRINT.leaves.forEach(l => {
+      const ba = liveBranchAnchors[l.bid];
+      if (!ba || ba.grow < l.t * 0.85) return;
+      let scaleF = easeOutCubic((displayDrops - l.birth) / l.span);
+      if (l.cotyledon) scaleF *= 1 - clamp01((displayDrops - 18) / 14);
+      if (scaleF <= 0.02) return;
+
+      const u = l.t, mu = 1 - u;
+      const px = mu * mu * ba.sx + 2 * mu * u * ba.cx + u * u * ba.ex;
+      const py = mu * mu * ba.sy + 2 * mu * u * ba.cy + u * u * ba.ey;
+      const leafSway = 0.06 * Math.sin(mindAnimTime * 2.4 + l.bid * 0.5 + l.angle);
+      const r = l.size * scaleF;
+
+      const hue = Math.round(lerp(82, 118, hydration) + (l.shade - 0.5) * 18);
+      const sat = Math.round(lerp(30, 56, hydration) + (l.shade - 0.5) * 8);
+      const light = Math.round(lerp(34, 46, hydration) + (l.shade - 0.5) * 14);
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(ba.ang + l.angle + leafSway);
+      ctx.fillStyle = `hsl(${hue}, ${sat}%, ${light}%)`;
+      ctx.beginPath();
+      ctx.ellipse(r * 0.55, 0, r * 0.72, r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    GROUND_FLOWERS.filter(f => displayDrops > f.budStartDrop)
+      .sort((a, b) => a.baseY - b.baseY)
+      .forEach(f => {
+        const stemProg = easeOutCubic((displayDrops - f.budStartDrop) / 2.2);
+        const bloomProg = easeOutCubic((displayDrops - (f.fullBloomDrop - 1.5)) / 1.8);
+        const tipAngle = -Math.PI / 2 + f.tilt + Math.sin(mindAnimTime * 1.9 + f.milestone * 1.3) * 0.08;
+        const len = f.stemH * stemProg;
+        const tx = f.x + Math.cos(tipAngle) * len;
+        const ty = f.baseY + Math.sin(tipAngle) * len;
+
+        ctx.strokeStyle = `hsl(${Math.round(lerp(88, 112, hydration))}, ${Math.round(lerp(34, 52, hydration))}%, 38%)`;
+        ctx.lineWidth = 1.7;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(f.x, f.baseY);
+        ctx.quadraticCurveTo((f.x + tx) / 2 + f.tilt * 6, (f.baseY + ty) / 2, tx, ty);
+        ctx.stroke();
+
+        if (stemProg > 0.3) {
+          ctx.fillStyle = `hsl(${Math.round(lerp(90, 116, hydration))}, 46%, 40%)`;
+          ctx.beginPath();
+          ctx.ellipse(f.x - 3, f.baseY - 2, 3.2 * stemProg, 1.5 * stemProg, -0.5, 0, Math.PI * 2);
+          ctx.ellipse(f.x + 3, f.baseY - 2, 3.0 * stemProg, 1.4 * stemProg, 0.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (bloomProg < 0.08) {
+          ctx.fillStyle = f.petalColor;
+          ctx.beginPath();
+          ctx.arc(tx, ty, 2.0 * stemProg, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const pr = f.size * (0.4 + 0.6 * bloomProg);
+          ctx.save();
+          ctx.translate(tx, ty);
+          ctx.fillStyle = f.petalColor;
+          for (let p = 0; p < f.petals; p++) {
+            const pa = (p / f.petals) * Math.PI * 2 + f.milestone * 0.4;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(pa) * pr * 0.62, Math.sin(pa) * pr * 0.62, pr * 0.52, pr * 0.34, pa, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = f.centerColor;
+          ctx.beginPath();
+          ctx.arc(0, 0, pr * 0.36, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      });
+
+    if (birdState.visiting && birdState.perchBid !== -1) {
+      const ba = liveBranchAnchors[birdState.perchBid];
+      if (ba) {
+        const targetX = (ba.sx + ba.ex) * 0.55;
+        const targetY = (ba.sy + ba.ey) * 0.55 - ba.w * 0.38;
+        let bx = targetX, by = targetY, wingFlap = 0, flying = false;
+        if (birdState.phase === "flyingIn" || birdState.phase === "hopping") {
+          flying = true;
+          birdState.flightT += dt * (birdState.phase === "flyingIn" ? 0.72 : 1.15);
+          const t = clamp01(birdState.flightT);
+          const et = easeOutCubic(t);
+          bx = lerp(birdState.fromX, targetX, et);
+          by = lerp(birdState.fromY, targetY, et) - Math.sin(t * Math.PI) * (birdState.phase === "flyingIn" ? 36 : 24);
+          wingFlap = Math.sin(mindAnimTime * 22);
+          birdState.facing = targetX >= birdState.fromX ? 1 : -1;
+          if (t >= 1) birdState.phase = "perched";
+        } else {
+          birdState.headTimer -= dt;
+          if (birdState.headTimer <= 0) {
+            birdState.headTimer = 1.8 + Math.random() * 2.4;
+            birdState.headTilt = (Math.random() - 0.5) * 0.28;
+          }
+          birdState.blinkTimer -= dt;
+          if (birdState.blinkTimer < -0.14) birdState.blinkTimer = 2.6 + Math.random() * 3.0;
+          birdState.tailBob = Math.sin(mindAnimTime * 2.8) * 0.08;
+        }
+        birdState.lastX = bx;
+        birdState.lastY = by;
+        drawSongbird(ctx, bx, by, birdState.facing, flying, wingFlap, birdState.headTilt, birdState.blinkTimer < 0, birdState.tailBob);
+      }
+    }
+
+    droplets = droplets.filter(d => d.y <= GROUND_Y + 2);
+    droplets.forEach(d => {
+      d.vy += 290 * dt;
+      d.y += d.vy * dt;
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.moveTo(d.x, d.y - 6);
+      ctx.quadraticCurveTo(d.x + 4, d.y, d.x, d.y + 3);
+      ctx.quadraticCurveTo(d.x - 4, d.y, d.x, d.y - 6);
+      ctx.fill();
+      if (d.y >= GROUND_Y + 1) ripples.push({ x: d.x, y: GROUND_Y + 3, rx: 4, ry: 1.5, alpha: 0.85 });
+    });
+
+    mindRafId = requestAnimationFrame(drawMindCanvasFrame);
+  }
+
+  function drawSongbird(ctx, x, y, facing, flying, wingFlap, headTilt, blinking, tailBob) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(facing, 1);
+
+    if (!flying) {
+      ctx.strokeStyle = "#1e293b";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-2, -1); ctx.lineTo(-2, 2);
+      ctx.moveTo(2, -1); ctx.lineTo(2, 2);
+      ctx.stroke();
+    }
+
+    ctx.save();
+    ctx.translate(-5.5, -5.5);
+    ctx.rotate(tailBob - 0.3);
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(-8, -2.5); ctx.lineTo(-7, 1.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = "#475569";
+    ctx.beginPath();
+    ctx.ellipse(0, -6.2, 7.2, 5.2, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#fb923c";
+    ctx.beginPath();
+    ctx.ellipse(2.6, -5.3, 4.3, 3.8, 0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    if (flying) {
+      ctx.translate(-1, -7);
+      ctx.rotate(-0.45 + wingFlap * 0.85);
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.ellipse(-2, -5.5, 8.5, 3.2, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = "#334155";
+      ctx.beginPath();
+      ctx.ellipse(-1.2, -6.0, 5.4, 2.8, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(4.8, -10.5);
+    ctx.rotate(flying ? 0 : headTilt);
+    ctx.fillStyle = "#475569";
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fb923c";
+    ctx.beginPath();
+    ctx.arc(1.2, 1.4, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fbbf24";
+    ctx.beginPath();
+    ctx.moveTo(3.6, -0.5); ctx.lineTo(7.4, 0.4); ctx.lineTo(3.6, 1.4);
+    ctx.closePath();
+    ctx.fill();
+    if (blinking) {
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(1.2, -1); ctx.lineTo(2.9, -1);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(2.1, -1.0, 1.0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function startMindAnimation() {
+    if (!mindRafId && activeTabName === "mind") {
+      lastFrameTs = 0;
+      mindRafId = requestAnimationFrame(drawMindCanvasFrame);
+    }
+  }
+
+  function handleMindCanvasTap(ev) {
+    if (!birdState.visiting || birdState.phase !== "perched") return;
+    const canvas = document.getElementById("mindTreeCanvas");
+    const rect = canvas.getBoundingClientRect();
+    const cx = ev.clientX !== undefined ? ev.clientX : (ev.touches && ev.touches[0].clientX);
+    const cy = ev.clientY !== undefined ? ev.clientY : (ev.touches && ev.touches[0].clientY);
+    if (cx === undefined) return;
+    const x = ((cx - rect.left) / rect.width) * TREE_W;
+    const y = ((cy - rect.top) / rect.height) * TREE_H;
+    if (Math.hypot(x - birdState.lastX, y - (birdState.lastY - 6)) <= 30) {
+      const nextPerch = pickMaturePerchBranch(getMindTotalDrops(), birdState.perchBid, Math.floor(Date.now() / 100));
+      if (nextPerch !== -1 && nextPerch !== birdState.perchBid) {
+        birdState.fromX = birdState.lastX;
+        birdState.fromY = birdState.lastY;
+        birdState.perchBid = nextPerch;
+        birdState.phase = "hopping";
+        birdState.flightT = 0;
+      }
+    }
+  }
+
+  // 7. KÄYTTÖLIITTYMÄ & TEHTÄVÄT
+  function selectMindDate(dateStr) {
+    if (dateStr > getLocalDateStr()) return;
+    selectedMindDate = dateStr;
+    renderMindTab();
+  }
+
+  function shiftMindDate(delta) {
+    selectMindDate(addDaysLocal(selectedMindDate, delta));
+  }
+
+  async function toggleMindTask(taskKey) {
+    if (!state.mind) state.mind = { logs: {} };
+    if (!state.mind.logs) state.mind.logs = {};
+    const taskCfg = MIND_TASKS.find(t => t.key === taskKey);
+    if (!taskCfg) return;
+
+    const raw = state.mind.logs[selectedMindDate] ? { ...state.mind.logs[selectedMindDate] } : {};
+    const nextVal = !raw[taskKey];
+    raw[taskKey] = nextVal;
+
+    if (!MIND_TASKS.some(t => !!raw[t.key])) {
+      delete state.mind.logs[selectedMindDate];
+    } else {
+      raw.dropsEarned = MIND_TASKS.reduce((sum, t) => sum + (raw[t.key] ? t.drops : 0), 0);
+      state.mind.logs[selectedMindDate] = raw;
+    }
+
+    if (nextVal) spawnWaterBurst(taskCfg.drops);
+    renderMindTab();
+    await saveState();
+  }
+
+  function renderMindTab() {
+    const today = getLocalDateStr();
+    if (selectedMindDate > today) selectedMindDate = today;
+
+    const totalDrops = getMindTotalDrops();
+    const dayDrops = getMindDayDrops(selectedMindDate);
+    const flowers = Math.floor(totalDrops / DROPS_PER_FLOWER);
+    const intoNext = totalDrops % DROPS_PER_FLOWER;
+    const stage = getTreeStageLabel(totalDrops);
+
+    document.getElementById("mindStageTitle").textContent = stage.title;
+    document.getElementById("mindStageSub").textContent = stage.sub;
+    document.getElementById("mindTotalDrops").textContent = totalDrops;
+    document.getElementById("mindDayHydration").textContent = `${dayDrops}/${DAILY_HYDRATION_TARGET}`;
+    document.getElementById("mindFlowerCount").textContent = flowers;
+    document.getElementById("mindNextFlower").textContent = `${DROPS_PER_FLOWER - intoNext}`;
+    document.getElementById("mindFlowerProgress").style.width = `${(intoNext / DROPS_PER_FLOWER) * 100}%`;
+
+    const isToday = selectedMindDate === today;
+    const isYesterday = selectedMindDate === addDaysLocal(today, -1);
+    document.getElementById("mindDateLabel").textContent = isToday ? "Tänään" : (isYesterday ? "Eilen" : formatDateFi(selectedMindDate));
+    document.getElementById("mindDateExact").textContent = formatDateFi(selectedMindDate);
+    document.getElementById("mindNextDayBtn").disabled = isToday;
+
+    const log = getMindLog(selectedMindDate);
+    document.getElementById("mindTasksContainer").innerHTML = MIND_TASKS.map(t => {
+      const checked = !!log[t.key];
+      const dropLabel = t.drops === 1 ? "pisara" : "pisaraa";
+      return `
+        <button class="mind-task-row ${checked ? "checked" : ""}" onclick="toggleMindTask('${t.key}')">
+          <div class="mind-task-left">
+            <div class="mind-task-check">${checked ? "✓" : ""}</div>
+            <div>
+              <div>${t.label}</div>
+              <div class="mind-task-sub">${t.sub}</div>
+            </div>
+          </div>
+          <span class="badge ${checked ? "prog" : ""}">${checked ? `+${t.drops} ${dropLabel}` : "Kastele"}</span>
+        </button>
+      `;
+    }).join("");
+
+    document.getElementById("mindStreakLabel").textContent = `${getCurrentStreak()} pv putki`;
+    const stripDays = [];
+    for (let i = -6; i <= 0; i++) stripDays.push(addDaysLocal(today, i));
+    document.getElementById("mindRecentStrip").innerHTML = stripDays.map(d => {
+      const dDrops = getMindDayDrops(d);
+      const cls = `day-dot${dDrops > 0 ? " filled" : ""}${d === selectedMindDate ? " selected" : ""}`;
+      return `<div class="${cls}" onclick="selectMindDate('${d}')">${getWeekdayShort(d)}<strong>${dDrops > 0 ? "💧" : "·"}</strong></div>`;
+    }).join("");
+
+    syncBirdForDate(selectedMindDate, totalDrops);
+    if (activeTabName === "mind") startMindAnimation();
+  }
+
+  // 8. KIRJAUTUMINEN (KÄYTTÄJÄTUNNUS), SALASANAN VAIHTO & VARMUUSKOPIO
+  async function firebaseSignIn() {
+    if (!auth) return alert("Liitä ensin uuden Firebase-projektisi asetukset index.html-tiedoston kohtaan FIREBASE_CONFIG.");
+    const rawUser = document.getElementById("authUsername").value.trim().toLowerCase();
+    const pass = document.getElementById("authPass").value;
+    if (!rawUser || !pass) return alert("Syötä käyttäjätunnus ja salasana.");
+    if (rawUser.includes("@")) return alert("Syötä pelkkä käyttäjätunnus ilman @-merkkiä.");
+    if (!/^[a-z0-9._-]+$/.test(rawUser)) {
+      return alert("Käytä käyttäjätunnuksessa vain merkkejä a–z, 0–9, piste (.), viiva (-) tai alaviiva (_).");
+    }
+
+    const email = rawUser + AUTH_DOMAIN_SUFFIX;
+    const btn = document.getElementById("signInBtn");
+    btn.disabled = true;
+    btn.textContent = "Kirjaudutaan...";
+    try {
+      await auth.signInWithEmailAndPassword(email, pass);
+      document.getElementById("authPass").value = "";
+    } catch (err) {
+      if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found" || err.code === "auth/invalid-email") {
+        alert("Väärä käyttäjätunnus tai salasana. Tilit luodaan vain kutsulla.");
+      } else if (err.code === "auth/admin-restricted-operation") {
+        alert("Uusien tilien luonti on estetty. Pyydä ylläpitäjää lisäämään tunnuksesi.");
+      } else if (err.code === "auth/too-many-requests") {
+        alert("Liian monta yritystä. Odota hetki ja yritä uudelleen.");
+      } else if (err.code === "auth/network-request-failed") {
+        alert("Verkkovirhe. Tarkista yhteys ja yritä uudelleen.");
+      } else {
+        alert(err.message);
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Kirjaudu sisään";
+    }
+  }
+
+  async function firebaseChangePassword() {
+    if (!auth || !currentUser) return alert("Kirjaudu ensin sisään.");
+    const oldPass = document.getElementById("oldPass").value;
+    const newPass = document.getElementById("newPass").value;
+    const confirmPass = document.getElementById("newPassConfirm").value;
+
+    if (!oldPass || !newPass || !confirmPass) return alert("Täytä kaikki salasanakentät.");
+    if (newPass.length < 6) return alert("Uuden salasanan on oltava vähintään 6 merkkiä pitkä.");
+    if (newPass !== confirmPass) return alert("Uudet salasanat eivät täsmää.");
+    if (newPass === oldPass) return alert("Uuden salasanan tulee erota nykyisestä.");
+
+    const btn = document.getElementById("changePassBtn");
+    btn.disabled = true;
+    btn.textContent = "Tallennetaan...";
+    try {
+      const cred = firebase.auth.EmailAuthProvider.credential(currentUser.email, oldPass);
+      await currentUser.reauthenticateWithCredential(cred);
+      await currentUser.updatePassword(newPass);
+      document.getElementById("oldPass").value = "";
+      document.getElementById("newPass").value = "";
+      document.getElementById("newPassConfirm").value = "";
+      document.getElementById("pwChangeDetails").open = false;
+      alert("Salasana vaihdettu!");
+    } catch (err) {
+      if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") {
+        alert("Nykyinen salasana on väärin.");
+      } else if (err.code === "auth/weak-password") {
+        alert("Salasana on liian heikko. Käytä vähintään 6 merkkiä.");
+      } else if (err.code === "auth/too-many-requests") {
+        alert("Liian monta yritystä. Odota hetki ja yritä uudelleen.");
+      } else if (err.code === "auth/network-request-failed") {
+        alert("Verkkovirhe. Tarkista yhteys ja yritä uudelleen.");
+      } else {
+        alert(err.message);
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Tallenna uusi salasana";
+    }
+  }
+
+  function clearPasswordInputs() {
+    ["authPass", "oldPass", "newPass", "newPassConfirm"].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    const d = document.getElementById("pwChangeDetails");
+    if (d) d.open = false;
+  }
+
+  async function firebaseSignOut() {
+    if (!auth) return;
+    if (!confirm("Kirjaudutaanko ulos? Puusi pysyy tallessa pilvessä.")) return;
+    await auth.signOut();
+    clearPasswordInputs();
+    state = getDefaultState();
+    localStorage.removeItem(STORAGE_KEY);
+    displayDrops = 0;
+    birdState.dateStr = "";
+    selectedMindDate = getLocalDateStr();
+    renderMindTab();
+  }
+
+  function exportJSON() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `mielipuu-varmuuskopio-${getLocalDateStr()}.json`;
+    a.click();
+  }
+
+  function importJSON(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        state = normalizeState(JSON.parse(e.target.result));
+        displayDrops = getMindTotalDrops();
+        birdState.dateStr = "";
+        await saveState();
+        renderMindTab();
+        alert("Varmuuskopio tuotu!");
+      } catch (err) {
+        alert("Virheellinen JSON-tiedosto.");
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = "";
+  }
+
+  if (auth) {
+    auth.onAuthStateChanged(async user => {
+      currentUser = user;
+      if (user) {
+        document.getElementById("authForm").style.display = "none";
+        document.getElementById("authSignedIn").style.display = "block";
+        document.getElementById("userDisplay").textContent = `Kirjautuneena: ${usernameFromEmail(user.email)}`;
+        setSyncBadge("Ladataan pilvestä...", true);
+        try {
+          const doc = await db.collection("users").doc(user.uid).get();
+          if (doc.exists) {
+            state = normalizeState(doc.data());
+            displayDrops = getMindTotalDrops();
+            birdState.dateStr = "";
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            renderMindTab();
+          } else {
+            await saveState();
+          }
+          setSyncBadge("Pilvisynkronoitu", true);
+        } catch (err) {
+          setSyncBadge("Synkronointivirhe (paikallinen)", false);
+        }
+      } else {
+        document.getElementById("authForm").style.display = "block";
+        document.getElementById("authSignedIn").style.display = "none";
+        setSyncBadge("Paikallinen tallennus", false);
+      }
+    });
+  }
+
+  function switchTab(tabName, btn) {
+    activeTabName = tabName;
+    document.querySelectorAll(".tab-view").forEach(el => el.classList.remove("active"));
+    document.getElementById(`tab-${tabName}`).classList.add("active");
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    if (tabName === "mind") renderMindTab();
+  }
+
+  const mindCanvasEl = document.getElementById("mindTreeCanvas");
+  if (mindCanvasEl) mindCanvasEl.addEventListener("click", handleMindCanvasTap);
+  ["authUsername", "authPass"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("keydown", e => { if (e.key === "Enter") firebaseSignIn(); });
+  });
+  renderMindTab();
+</script>
+</body>
+</html>
